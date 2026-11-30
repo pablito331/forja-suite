@@ -115,3 +115,23 @@ jobs:
           name: macos-${{ steps.resolve.outputs.target }}
           path: Forja-*-macos-universal.zip
           if-no-files-found: error
+
+      - name: Create or Update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TARGET="${{ steps.resolve.outputs.target }}"
+          TAG_NAME="vmac-${TARGET}"
+          ZIP_NAME="Forja-${TARGET}-macos-universal.zip"
+
+          echo "Publicando release para a tag $TAG_NAME com o arquivo $ZIP_NAME..."
+
+          # Se a release já existe, faz upload/substituição do asset; se não existe, cria a release
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$ZIP_NAME" --clobber
+          else
+            gh release create "$TAG_NAME" "$ZIP_NAME" \
+              --title "Forja macOS ($TARGET)" \
+              --notes "Binários VST3 universais (arm64 e x86_64) para macOS de $TARGET."
+          fi

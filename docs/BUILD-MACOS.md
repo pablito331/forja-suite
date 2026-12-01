@@ -23,29 +23,31 @@ cmake -S . -B build -G Ninja \
 
 ### Comandos para compilar por grupo/família:
 
+*(Com `-G Ninja`, informe os alvos via `--target` na raiz `build`.)*
+
 ```bash
 # Minis (Canivete, Minidrum, Minisat)
-cmake --build build/Minis --parallel
+cmake --build build --target Canivete_VST3 Minidrum_VST3 Minisat_VST3 --parallel
 
 # Drumforge
-cmake --build build/drumforge --parallel
+cmake --build build --target Drumforge_VST3 --parallel
 
 # ForjaRack
-cmake --build build/Forjarack --parallel
+cmake --build build --target Forjarack_VST3 --parallel
 
 # TRACO
-cmake --build build/Traco --parallel
+cmake --build build --target Traco_VST3 --parallel
 
-# Famílias Airwindows (um por um):
-cmake --build build/Airwindows/Amps --parallel
-cmake --build build/Airwindows/Dynamics --parallel
-cmake --build build/Airwindows/Eq --parallel
-cmake --build build/Airwindows/Lofi --parallel
-cmake --build build/Airwindows/OneKnob --parallel
-cmake --build build/Airwindows/Saturation --parallel
-cmake --build build/Airwindows/Space --parallel
-cmake --build build/Airwindows/Strips --parallel
-cmake --build build/Airwindows/Tape --parallel
+# Famílias Airwindows:
+cmake --build build --target Chime_VST3 Crick_VST3 Deluxe_VST3 Gabinete_VST3 Lobo_VST3 Ponta_VST3 --parallel
+cmake --build build --target Dique_VST3 Escoria_VST3 Malho_VST3 Muralha_VST3 Prensa_VST3 Tempera_VST3 --parallel
+cmake --build build --target Cinzel_VST3 Lima_VST3 Torno_VST3 --parallel
+cmake --build build --target Granalha_VST3 --parallel
+cmake --build build --target Cera_VST3 Corpo_VST3 Impeto_VST3 Lixa_VST3 Mel_VST3 Rebarba_VST3 --parallel
+cmake --build build --target Brasa_VST3 --parallel
+cmake --build build --target Eco_VST3 Folego_VST3 Repique_VST3 Salao_VST3 --parallel
+cmake --build build --target Bigorna_VST3 Cadinho_VST3 --parallel
+cmake --build build --target Laminador_VST3 Oxido_VST3 --parallel
 ```
 
 ---

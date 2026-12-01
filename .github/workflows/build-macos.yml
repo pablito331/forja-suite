@@ -12,9 +12,13 @@ on:
         type: choice
         options:
           - 'minis'
+          - 'canivete'
+          - 'minidrum'
+          - 'minisat'
           - 'drumforge'
           - 'rack'
           - 'traco'
+          - 'pianoforge'
           - 'airwindows-dynamics'
           - 'airwindows-eq'
           - 'airwindows-saturation'
@@ -28,13 +32,20 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-macos-${{ github.event.inputs.target || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   build-macos:
-    name: Build macOS (${{ github.event.inputs.target }})
+    name: Build macOS (${{ github.event.inputs.target || github.ref_name }})
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: command -v ninja >/dev/null 2>&1 || brew install ninja
 
       - name: Configure
         run: >
@@ -67,28 +78,75 @@ jobs:
 
           case "$TARGET" in
             minis)
-              cmake --build build/Minis --parallel
+              TARGETS="Canivete_VST3 Minidrum_VST3 Minisat_VST3"
+              ;;
+            canivete)
+              TARGETS="Canivete_VST3"
+              ;;
+            minidrum)
+              TARGETS="Minidrum_VST3"
+              ;;
+            minisat)
+              TARGETS="Minisat_VST3"
               ;;
             drumforge)
-              cmake --build build/drumforge --parallel
+              TARGETS="Drumforge_VST3"
               ;;
             rack)
-              cmake --build build/Forjarack --parallel
+              TARGETS="Forjarack_VST3"
               ;;
             traco)
-              cmake --build build/Traco --parallel
+              TARGETS="Traco_VST3"
               ;;
-            airwindows-*)
-              FAM="${TARGET#airwindows-}"
-              # Converte ex: dynamics -> Dynamics
-              FAM_CAP="$(tr '[:lower:]' '[:upper:]' <<< ${FAM:0:1})${FAM:1}"
-              cmake --build "build/Airwindows/$FAM_CAP" --parallel
+            pianoforge)
+              TARGETS="Pianoforge_VST3"
+              ;;
+            airwindows-amps)
+              TARGETS="Chime_VST3 Crick_VST3 Deluxe_VST3 Gabinete_VST3 Lobo_VST3 Ponta_VST3"
+              ;;
+            airwindows-dynamics)
+              TARGETS="Dique_VST3 Escoria_VST3 Malho_VST3 Muralha_VST3 Prensa_VST3 Tempera_VST3"
+              ;;
+            airwindows-eq)
+              TARGETS="Cinzel_VST3 Lima_VST3 Torno_VST3"
+              ;;
+            airwindows-lofi)
+              TARGETS="Granalha_VST3"
+              ;;
+            airwindows-oneknob)
+              TARGETS="Cera_VST3 Corpo_VST3 Impeto_VST3 Lixa_VST3 Mel_VST3 Rebarba_VST3"
+              ;;
+            airwindows-saturation)
+              TARGETS="Brasa_VST3"
+              ;;
+            airwindows-space)
+              TARGETS="Eco_VST3 Folego_VST3 Repique_VST3 Salao_VST3"
+              ;;
+            airwindows-strips)
+              TARGETS="Bigorna_VST3 Cadinho_VST3"
+              ;;
+            airwindows-tape)
+              TARGETS="Laminador_VST3 Oxido_VST3"
               ;;
             *)
               echo "Alvo desconhecido: $TARGET"
               exit 1
               ;;
           esac
+
+          # Compila um alvo por vez para reutilizar forja_ui sem disputar RAM entre varios builds do JUCE
+          for t in $TARGETS; do
+            echo "::group::$t"
+            cmake --build build --target "$t" --parallel 2>&1 | tee -a build-macos.log
+            echo "::endgroup::"
+          done
+
+      - name: Mostrar a falha
+        if: failure()
+        uses: ./.github/actions/diagnostico
+        with:
+          logs: build-macos.log
+          titulo: macOS (${{ steps.resolve.outputs.target }}) falhou
 
       - name: Package VST3
         run: |
@@ -127,11 +185,15 @@ jobs:
 
           echo "Publicando release para a tag $TAG_NAME com o arquivo $ZIP_NAME..."
 
-          # Se a release já existe, faz upload/substituição do asset; se não existe, cria a release
+          # Se a release já existe, remove eventuais assets antigos quebrados (Forja-vmac-*) e faz upload do novo zip
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            for old_asset in $(gh release view "$TAG_NAME" --json assets -q '.assets[].name' | grep '^Forja-vmac-' || true); do
+              gh release delete-asset "$TAG_NAME" "$old_asset" -y || true
+            done
             gh release upload "$TAG_NAME" "$ZIP_NAME" --clobber
           else
             gh release create "$TAG_NAME" "$ZIP_NAME" \
+              --target "${GITHUB_SHA}" \
               --title "Forja macOS ($TARGET)" \
               --notes "Binários VST3 universais (arm64 e x86_64) para macOS de $TARGET."
           fi

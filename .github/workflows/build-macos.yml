@@ -185,12 +185,14 @@ jobs:
 
           echo "Publicando release para a tag $TAG_NAME com o arquivo $ZIP_NAME..."
 
-          # Se a release já existe, remove eventuais assets antigos quebrados (Forja-vmac-*) e faz upload do novo zip
+          # Se a release já existe, remove eventuais assets antigos quebrados (Forja-vmac-*),
+          # garante que não está em rascunho (draft) e faz upload do novo zip.
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             for old_asset in $(gh release view "$TAG_NAME" --json assets -q '.assets[].name' | grep '^Forja-vmac-' || true); do
               gh release delete-asset "$TAG_NAME" "$old_asset" -y || true
             done
             gh release upload "$TAG_NAME" "$ZIP_NAME" --clobber
+            gh release edit "$TAG_NAME" --draft=false
           else
             gh release create "$TAG_NAME" "$ZIP_NAME" \
               --target "${GITHUB_SHA}" \
